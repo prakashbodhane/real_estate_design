@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 
 <head>
@@ -3263,16 +3263,40 @@
     </div>
   `).join('');
 
-      // slider dots
-      const nav = document.getElementById('sliderNav');
-      LISTINGS.forEach((_, i) => {
-        const d = document.createElement('div');
-        d.className = 'slider-dot' + (i === 0 ? ' active' : '');
-        d.onclick = () => scrollToCard(i);
-        nav.appendChild(d);
-      });
+      // slider dots - built after layout settles so card widths are known
+      requestAnimationFrame(() => buildSliderDots());
 
       initDrag();
+    }
+
+    function buildSliderDots() {
+      const nav = document.getElementById('sliderNav');
+      const track = document.getElementById('listingsTrack');
+      const card = track.querySelector('.listing-card');
+      if (!card) return;
+      const cardW = card.offsetWidth + 20; // card width + gap
+      const perPage = Math.max(1, Math.floor(track.clientWidth / cardW));
+      const totalPages = Math.ceil(LISTINGS.length / perPage);
+      nav.innerHTML = '';
+      for (let i = 0; i < totalPages; i++) {
+        const d = document.createElement('div');
+        d.className = 'slider-dot' + (i === 0 ? ' active' : '');
+        d.onclick = () => scrollToPage(i);
+        nav.appendChild(d);
+      }
+    }
+
+    function scrollToPage(pageIndex) {
+      const track = document.getElementById('listingsTrack');
+      const card = track.querySelector('.listing-card');
+      if (!card) return;
+      const cardW = card.offsetWidth + 20;
+      const perPage = Math.max(1, Math.floor(track.clientWidth / cardW));
+      const cardIndex = pageIndex * perPage;
+      const cards = track.querySelectorAll('.listing-card');
+      const target = cards[Math.min(cardIndex, cards.length - 1)];
+      if (target) track.scrollTo({ left: target.offsetLeft - 20, behavior: 'smooth' });
+      document.querySelectorAll('.slider-dot').forEach((d, i) => d.classList.toggle('active', i === pageIndex));
     }
 
     function getBadgeLabel(b) { return b === 'new' ? 'New' : b === 'sale' ? 'Price Drop' : 'Exclusive' }
@@ -3358,12 +3382,16 @@
     ───────────────────────────────────────────── */
     function slideMove(dir) {
       const track = document.getElementById('listingsTrack');
-      const cards = track.querySelectorAll('.listing-card');
+      const card = track.querySelector('.listing-card');
+      if (!card) return;
+      const cardW = card.offsetWidth + 20;
+      const perPage = Math.max(1, Math.floor(track.clientWidth / cardW));
+      const totalPages = Math.ceil(LISTINGS.length / perPage);
       const dots = document.querySelectorAll('.slider-dot');
       let current = 0;
       dots.forEach((d, i) => { if (d.classList.contains('active')) current = i; });
-      const next = Math.max(0, Math.min(cards.length - 1, current + dir));
-      scrollToCard(next);
+      const next = Math.max(0, Math.min(totalPages - 1, current + dir));
+      scrollToPage(next);
     }
 
     /* ─────────────────────────────────────────────
@@ -3379,11 +3407,13 @@
 
       // update active dot on scroll
       track.addEventListener('scroll', () => {
-        const dots = document.querySelectorAll('.slider-dot');
-        const cards = track.querySelectorAll('.listing-card');
-        let closest = 0, minDist = Infinity;
-        cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft - track.scrollLeft); if (d < minDist) { minDist = d; closest = i; } });
-        dots.forEach((d, i) => d.classList.toggle('active', i === closest));
+        const firstCard = track.querySelector('.listing-card');
+        if (!firstCard) return;
+        const cardW = firstCard.offsetWidth + 20;
+        const perPage = Math.max(1, Math.floor(track.clientWidth / cardW));
+        const closestCard = Math.round(track.scrollLeft / cardW);
+        const currentPage = Math.floor(closestCard / perPage);
+        document.querySelectorAll('.slider-dot').forEach((d, i) => d.classList.toggle('active', i === currentPage));
       }, { passive: true });
     }
 
@@ -3499,6 +3529,8 @@
     /* ─────────────────────────────────────────────
        INIT
     ───────────────────────────────────────────── */
+    window.addEventListener('resize', buildSliderDots);
+
     document.addEventListener('DOMContentLoaded', () => {
       renderListings();
       updateBadge();
